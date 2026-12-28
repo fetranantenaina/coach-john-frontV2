@@ -1,16 +1,84 @@
 <main>
   @if (c) {
     <button class="sec" (click)="c = null; load()">← Sommaire</button>
-    <div class="card" style="margin-top:12px"><h2>{{ c.titre }}</h2>
-      @if (c.image_url) { <img [src]="c.image_url" style="max-width:100%;border-radius:10px"> }
-      <div style="white-space:pre-wrap">{{ c.contenu }}</div>
-      <button (click)="lu()">{{ c.lu ? '✓ Lu — marquer non lu' : 'Marquer comme lu' }}</button></div>
+    <div class="card ebook-lecture" style="margin-top:12px">
+      <h2>{{ c.titre }}</h2>
+      @if (c.document_id) {
+        <app-lecteur-pdf [documentId]="c.document_id" [debut]="c.page_debut || 1" [fin]="c.page_fin" />
+      } @else {
+        @if (c.image_url) { <img [src]="c.image_url" style="max-width:100%;border-radius:10px"> }
+        <div style="white-space:pre-wrap">{{ c.contenu }}</div>
+      }
+      <div class="ebook-fin">
+        <button class="sec" (click)="lu()">{{ c.lu ? '✓ Lu — marquer non lu' : 'Marquer comme lu' }}</button>
+        <button (click)="terminer()">{{ suivant() ? 'Chapitre suivant →' : 'Terminer' }}</button>
+      </div>
+    </div>
   } @else {
-    <div class="card"><h2>E-book — {{ pr?.pourcentage ?? 0 }}% lu</h2><div class="hb"><u><i [style.width.%]="pr?.pourcentage ?? 0"></i></u></div>
-      @for (x of list; track x.id) { <div class="row"><span>{{ x.ordre }}. {{ x.titre }} @if (x.lu) { <span class="pill">lu</span> }</span><button class="sec" (click)="lire(x.id)">Lire</button></div> }
-      @empty { @if (api.pending > 0) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> } @else { <p class="muted">Aucun chapitre importé.</p> } }</div>
-  }@if (api.isAdmin && !c) {
-    <details class="card"><summary>Ajouter un chapitre</summary>
-      <div class="grid"><div><label>Titre</label><input [(ngModel)]="nc.titre"></div><div><label>Ordre</label><input type="number" [(ngModel)]="nc.ordre"></div></div>
-      <label>Contenu</label><textarea rows="5" [(ngModel)]="nc.contenu"></textarea><button (click)="ajouterChap()">Ajouter</button></details> }
-  </main>
+    <div class="card"><h2>E-book — {{ pr?.pourcentage ?? 0 }} % lu</h2><div class="hb"><u><i [style.width.%]="pr?.pourcentage ?? 0"></i></u></div>
+      @for (g of groupes(); track g.doc?.id ?? 0) {
+        @if (g.doc) { <p class="facette-titre">{{ g.doc.titre }}</p> }
+        @for (x of g.chapitres; track x.id; let i = $index) {
+          <div class="row terme-ligne"><span>{{ i + 1 }}. {{ x.titre }} @if (x.lu) { <span class="pill">lu</span> }</span><button class="sec" (click)="lire(x.id)">Lire</button></div>
+        }
+      } @empty { @if (api.pending > 0) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> } @else { <p class="muted">Aucun chapitre pour l'instant.</p> } }
+    </div>
+
+    @if (api.isAdmin) {
+      <details class="card" [open]="!docs.length"><summary>Importer le PDF de l'e-book</summary>
+        <p class="muted" style="margin-top:0">Le PDF est affiché tel quel dans l'app (mêmes polices, couleurs et images). Ensuite, découpe-le en chapitres par numéros de pages. S'il contient des signets, les chapitres sont créés automatiquement.</p>
+        <input type="file" accept="application/pdf,.pdf" (change)="choisirFichier($event)">
+        <label>Titre (module)</label><input [(ngModel)]="titrePdf" placeholder="ex. Les bases de la nutrition — module 1">
+        <button (click)="importer()" [disabled]="!fichier || envoi">{{ envoi ? 'Import en cours…' : 'Importer' }}</button>
+      </details>
+
+      @for (d of docs; track d.id) {
+        <div class="card">
+          <div class="seance-tete">
+            <span><b>{{ d.titre }}</b><br><small class="muted">{{ d.nb_pages }} pages · {{ taille(d.taille) }} · {{ d.nb_chapitres }} chapitre{{ d.nb_chapitres > 1 ? 's' : '' }}</small></span>
+            <span class="actions-icones">
+              <button class="sec" (click)="ouvrirDoc(d)">{{ docOuvert === d.id ? 'Fermer' : 'Chapitres' }}</button>
+              <button class="lien icone err" (click)="supprimerDoc(d)" title="Supprimer le PDF" aria-label="Supprimer le PDF">✕</button></span>
+          </div>
+          @if (docOuvert === d.id) {
+            @for (x of chapitresDe(d.id); track x.id) {
+              <div class="row">
+                <span style="flex:1">{{ x.ordre }}. <b>{{ x.titre }}</b><br><small class="muted">pages {{ x.page_debut }} à {{ x.page_fin }}</small></span>
+                <span class="actions-icones"><button class="lien icone" (click)="editerChap(x)" title="Modifier" aria-label="Modifier le chapitre">✎</button>
+                  <button class="lien icone err" (click)="supprimerChap(x)" title="Supprimer" aria-label="Supprimer le chapitre">✕</button></span>
+              </div>
+              @if (edChap?.id === x.id) {
+                <div class="edition"><div class="grid">
+                  <div><label>Titre</label><input [(ngModel)]="edChap.titre"></div>
+                  <div><label>Ordre</label><input type="number" [(ngModel)]="edChap.ordre"></div>
+                  <div><label>Page début</label><input type="number" min="1" [max]="d.nb_pages" [(ngModel)]="edChap.page_debut"></div>
+                  <div><label>Page fin</label><input type="number" min="1" [max]="d.nb_pages" [(ngModel)]="edChap.page_fin"></div></div>
+                  <div style="display:flex;gap:8px"><button (click)="enregistrerChap()">Enregistrer</button><button class="sec" style="margin-top:10px" (click)="edChap = null">Annuler</button></div></div>
+              }
+            }
+            <div class="edition">
+              <b>Nouveau chapitre</b>
+              <div class="grid">
+                <div style="grid-column:1/-1"><label>Titre</label><input [(ngModel)]="nouveau.titre" placeholder="ex. Les glucides"></div>
+                <div><label>Page début</label><input type="number" min="1" [max]="d.nb_pages" [(ngModel)]="nouveau.debut"></div>
+                <div><label>Page fin</label><input type="number" min="1" [max]="d.nb_pages" [(ngModel)]="nouveau.fin"></div>
+              </div>
+              <button (click)="ajouterChapitrePdf(d)">Ajouter le chapitre</button>
+            </div>
+            <button class="lien" (click)="apercu = !apercu">{{ apercu ? 'Masquer les pages' : 'Voir toutes les pages numérotées' }}</button>
+            @if (apercu) { <div style="margin-top:8px"><app-lecteur-pdf [documentId]="d.id" [colonnes]="3" /></div> }
+          }
+        </div>
+      }
+
+      @if (chapitresTexte().length) {
+        <details class="card"><summary>Anciens chapitres en texte ({{ chapitresTexte().length }})</summary>
+          <p class="muted" style="margin-top:0">Chapitres saisis avant l'import du PDF. Supprime-les s'ils sont remplacés par le PDF.</p>
+          @for (x of chapitresTexte(); track x.id) {
+            <div class="row"><span style="flex:1">{{ x.titre }}</span><button class="lien icone err" (click)="supprimerChap(x)" aria-label="Supprimer le chapitre">✕</button></div>
+          }
+        </details>
+      }
+    }
+  }
+</main>
