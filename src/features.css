@@ -101,3 +101,86 @@ button:not(.sec):not(.lien):not(.danger):not(.gris):hover{background:var(--gris-
 /* Connexion : inchangée */
 .auth button:not(.sec):not(.lien){background:var(--olive);color:var(--clair)}
 .auth button:not(.sec):not(.lien):hover{background:var(--kaki)}
+
+/* 2026-12-06 : en-tête et pied de l'app de la même couleur
+   jour : fond marron, icônes et texte noirs · nuit : fond noir, icônes et texte marron */
+:root[data-theme=light]{--bandeau:var(--or);--bandeau-txt:#14140f;--bandeau-bord:color-mix(in srgb,#000 14%,var(--or))}
+:root[data-theme=dark],:root:not([data-theme]){--bandeau:#0b0b09;--bandeau-txt:var(--or);--bandeau-bord:#2a2a22}
+header,nav{background:var(--bandeau);color:var(--bandeau-txt);border-color:var(--bandeau-bord)}
+header .logo,header .hicon,header .hicon.on,header .sec .ic,header app-outils button{color:var(--bandeau-txt)}
+header button.sec{border-color:color-mix(in srgb,var(--bandeau-txt) 45%,transparent);color:var(--bandeau-txt);background:transparent}
+header button.sec:hover{background:color-mix(in srgb,var(--bandeau-txt) 12%,transparent)}
+nav a{color:var(--bandeau-txt);opacity:.62}
+nav a.on{color:var(--bandeau-txt);opacity:1;font-weight:700;box-shadow:inset 0 3px var(--bandeau-txt)}
+
+/* Clients : boutons « Compte » et « Gérer » toujours côte à côte à droite */
+.row.client-ligne{display:block}
+.client-tete{display:flex;align-items:center;gap:10px}
+.client-id{flex:1;min-width:0;display:flex;gap:10px;align-items:center}
+.client-txt{min-width:0;display:flex;flex-direction:column}
+.client-txt b,.client-txt .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+.client-actions{flex:none;display:flex;gap:6px;white-space:nowrap}
+@media (max-width:360px){.client-actions .sec{padding:7px 9px}}
+/* Nutrition : protéines, glucides, lipides (et ✕) sur une seule ligne */
+.aliment-ligne>b{flex:1;min-width:0}
+.aliment-ligne .macros{flex:none;white-space:nowrap}
+/* Glossaire : bouton « Afficher » sur une seule ligne */
+.terme-ligne>span{flex:1;min-width:0}
+.terme-ligne>button{flex:none;white-space:nowrap}
+
+/* Séances : boutons icônes, édition en place, ordre des exercices */
+button.lien.icone{text-decoration:none;font-size:1rem;line-height:1;padding:6px 7px;border-radius:8px;color:var(--kaki-cl)}
+button.lien.icone:hover{background:var(--item)}
+button.lien.icone.err{color:var(--rouge)}
+button.lien.icone:disabled{opacity:.3;cursor:default;background:none}
+.actions-icones{display:flex;gap:2px;align-items:center;flex:none}
+.actions-icones .lien:not(.icone){margin-right:6px}
+.mini-actions{display:flex;gap:0;margin-left:auto;flex:none}
+.mini-seance .mini-info{flex:1}
+.edition{background:var(--item);border:1px dashed var(--kaki);border-radius:12px;padding:4px 12px 12px;margin:6px 0 10px}
+.seance-tete{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.ordre{display:flex;flex-direction:column;flex:none}.ordre .icone{padding:2px 6px}
+.row.glisse{opacity:.45}
+.row[draggable=true]{cursor:grab}
+.ref-liste{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}
+.ref-ligne{display:flex;align-items:center;gap:8px;background:var(--item);border:1px solid var(--bord);border-radius:10px;padding:4px 4px 4px 10px}
+.ref-nom{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}.ref-nom small{font-size:.75rem}
+/* Suggestions sous les champs « Cibles » et « Exercice » */
+.auto{position:relative}
+.suggestions{position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:2px;background:var(--carte);border:1px solid var(--kaki);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:280px;overflow:auto;padding:4px}
+.suggestions>button.lien{display:flex;width:100%;justify-content:space-between;gap:8px;text-align:left;text-decoration:none;color:var(--blanc);padding:8px 10px;border-radius:7px}
+.suggestions>button.lien small{color:var(--gris);text-align:right}
+.suggestions>button.lien:hover,.suggestions>button.lien:focus{background:var(--item)}
+.suggestions>button.creer{color:var(--sable);font-weight:600}
+.suggestions>.muted{display:block;padding:8px 10px}
+
+/* Chronomètres flottants (activité / pause) : chiffres noirs sur gris translucide, jour comme nuit */
+.chrono{position:fixed;z-index:40;width:132px;padding:8px 10px;border-radius:14px;background:rgba(168,168,170,.55);color:#000;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(0,0,0,.18);box-shadow:0 4px 16px rgba(0,0,0,.18);
+  touch-action:none;user-select:none;cursor:grab;display:flex;flex-direction:column;align-items:center;gap:2px}
+.chrono:active{cursor:grabbing}
+.chrono small{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#000;opacity:.75}
+.chrono b{font:700 1.5rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#000;font-variant-numeric:tabular-nums}
+.chrono.marche b{color:#000}
+.chrono-btn{display:flex;gap:6px}
+.chrono button.lien{color:#000;text-decoration:none;background:rgba(255,255,255,.35);border-radius:8px;padding:3px 12px;font-size:.85rem;font-weight:700}
+.chrono button.lien:hover{background:rgba(255,255,255,.6)}
+button.lien.chrono-toggle{position:fixed;z-index:39;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));text-decoration:none;color:#000;
+  background:rgba(168,168,170,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(0,0,0,.18);border-radius:999px;padding:8px 12px;font-size:1rem}
+
+/* Podomètre */
+.pas-jour b{font-size:1.8rem;color:var(--kaki-cl)}
+.pas-barre{display:block;height:10px;background:var(--champ);border-radius:5px;overflow:hidden;margin-top:6px}
+.pas-barre i{display:block;height:100%;background:var(--sable)}
+.pas-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.pas-saisie{display:flex;gap:6px;align-items:flex-end;flex:1 1 220px}.pas-saisie input{flex:1}.pas-saisie button{white-space:nowrap}
+.stat small+small{margin-top:2px;text-transform:none;letter-spacing:0}
+
+/* Séances : sur mobile, les boutons d'une ligne passent sous le texte plutôt que de l'écraser */
+main .card>.row{flex-wrap:wrap}
+main .card>.row>label{flex:1 1 210px!important;min-width:0}
+main .card>.row>.actions-icones{margin-left:auto}
+.champs-recherche{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 10px}
+.suggestions>button.lien{flex-direction:column;align-items:flex-start;gap:1px}
+.suggestions>button.lien small{text-align:left;font-size:.75rem}
+.pas-jour b{margin-right:4px}

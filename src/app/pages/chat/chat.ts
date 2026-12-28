@@ -1,4 +1,5 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../api';
 
@@ -10,8 +11,10 @@ export class Chat implements OnDestroy {
     this.msgs.push(m); this.bas();
     if (m.expediteur_id !== this.me.id) { this.api.sock?.emit('messages:read', { conversation_id: this.cur }); this.api.nonLus = Math.max(0, this.api.nonLus - 1); }
   };
+  private route = inject(ActivatedRoute);
+  private abo = this.route.queryParamMap.subscribe((q) => { const c = Number(q.get('c')); if (c) this.ouvrir(c); });
   constructor(public api: Api) { this.me = api.me(); this.load(); api.sock?.on('message:new', this.onMsg); }
-  ngOnDestroy() { this.api.sock?.off('message:new', this.onMsg); }
+  ngOnDestroy() { this.api.sock?.off('message:new', this.onMsg); this.abo.unsubscribe(); }
   bas() { setTimeout(() => { const e = document.getElementById('msgs'); if (e) e.scrollTop = e.scrollHeight; }); }
   async load() {
     try { [this.convs, this.coachs] = await Promise.all([this.api.get('/conversations'), this.api.get('/coachs')]); this.coachId = this.coachs[0]?.id;

@@ -116,13 +116,74 @@ export class Api {
     if (!this.token || this.sock) return;
     this.loadClients();
     this.sock = io(BASE || '/', { auth: { token: this.token } });
-    this.sock.on('notification:new', (n: any) => { this.nonLus++; this.toast('💬 ' + n.contenu); });
+    this.sock.on('notification:new', (n: any) => {
+      this.nonLus++; this.toast('💬 ' + n.contenu);
+      // Application en arrière-plan (autre onglet, écran verrouillé) : notification du système
+      if (document.hidden) this.notifierSysteme(n.contenu, n.conversation_id);
+    });
     this.get('/notifications/non-lues/count').then(r => (this.nonLus = r.non_lues)).catch(() => {});
+    this.reabonnerPush();
   }
+
+  // --- Notifications système (Web Push) : alerte même quand l'application est fermée ---
+  get pushPossible() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  get permissionNotif(): string { return 'Notification' in window ? Notification.permission : 'unsupported'; }
+  pushActif = false;
+  private async notifierSysteme(corps: string, conversationId?: number) {
+    if (this.permissionNotif !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('Coach John', { body: corps, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'conversation-' + (conversationId ?? ''), data: { url: conversationId ? `/chat?c=${conversationId}` : '/chat' } });
+    } catch { /* pas de service worker : le toast suffit */ }
+  }
+  private cleApplication(b64: string) {
+    const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  }
+  /** Demande l'autorisation et abonne cet appareil (à lancer depuis un clic). */
+  async activerPush() {
+    if (!this.pushPossible) { this.toast("Notifications non disponibles ici (sur iPhone : installe d'abord l'app sur l'écran d'accueil)"); return; }
+    if ((await Notification.requestPermission()) !== 'granted') { this.toast('Notifications refusées : autorise-les dans les réglages du navigateur'); return; }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const { cle } = await this.get('/notifications/push/cle');
+      let abo = await reg.pushManager.getSubscription();
+      if (!abo) abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.cleApplication(cle) });
+      await this.post('/notifications/push/abonnement', abo.toJSON());
+      this.pushActif = true; this.toast('Notifications activées sur cet appareil');
+    } catch (e: any) { this.toast('Activation impossible : ' + (e.message || e)); }
+  }
+  async desactiverPush() {
+    try {
+      const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (abo) { await this.call('DELETE', '/notifications/push/abonnement', { endpoint: abo.endpoint }).catch(() => {}); await abo.unsubscribe(); }
+      this.pushActif = false; this.toast('Notifications désactivées sur cet appareil');
+    } catch (e: any) { this.toast(e.message); }
+  }
+  /** À la connexion : si l'appareil est déjà abonné, on le rattache au compte connecté. */
+  private async reabonnerPush() {
+    if (!this.pushPossible || this.permissionNotif !== 'granted') return;
+    try {
+      const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (abo) { await this.post('/notifications/push/abonnement', abo.toJSON()); this.pushActif = true; }
+    } catch { /* sans gravité */ }
+  }
+
   async logout() {
-    const t = this.token; this.token = null; sessionStorage.removeItem('t'); this.setCible(null);
+    const t = this.token;
+    // Cet appareil ne doit plus recevoir les notifications du compte qui se déconnecte
+    // (avant l'invalidation du jeton, qui rendrait la requête impossible)
+    let avant: Promise<any> = Promise.resolve();
+    if (t && this.pushPossible) {
+      avant = navigator.serviceWorker.getRegistration().then((reg) => reg?.pushManager.getSubscription()).then((abo) => {
+        if (abo) return fetch(BASE + '/api/notifications/push/abonnement', { method: 'DELETE', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: abo.endpoint }) });
+        return undefined;
+      }).catch(() => {});
+      this.pushActif = false;
+    }
+    this.token = null; sessionStorage.removeItem('t'); this.setCible(null);
     this.sock?.close(); this.sock = undefined; this.nonLus = 0;
-    if (t) fetch(BASE + '/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }).catch(() => {});
+    if (t) avant.then(() => fetch(BASE + '/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } })).catch(() => {});
     this.router.navigate(['/login']);
   }
 }

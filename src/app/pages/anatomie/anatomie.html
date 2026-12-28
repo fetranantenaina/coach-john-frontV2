@@ -83,6 +83,8 @@
     </div>
   }
 
+  <app-performance />
+
   @if (api.isAdmin && vue?.non_reconnus?.length) {
     <div class="alerte">Intitulés du journal non reconnus (non comptés sur le corps) :
       @for (n of vue.non_reconnus; track n.libelle) { <span class="chip" role="button" tabindex="0" (click)="rattacher(n.libelle)" (keyup.enter)="rattacher(n.libelle)">{{ n.libelle }} <small>{{ n.nb_exercices }}</small> → rattacher</span> }</div>
@@ -90,7 +92,7 @@
 
   @if (api.isAdmin) {
     <details class="card" id="gestion-libelles" style="margin-top:14px"><summary>Intitulés du journal → muscles</summary>
-      <p class="muted" style="margin-top:0">Chaque intitulé saisi dans la colonne « Muscles ciblés » colore un ou plusieurs muscles. Un groupe (CORE, ARMS…) répartit son volume à parts égales. Les activités (cardio, échauffement, récupération) restent hors du corps.</p>
+      <p class="muted" style="margin-top:0">Chaque intitulé saisi dans la colonne « Cibles » colore un ou plusieurs muscles. Un groupe (CORE, ARMS…) répartit son volume à parts égales. Les activités (cardio, échauffement, récupération) restent hors du corps.</p>
       @if (edLib) {
         <div class="row" style="display:block">
           <label>Intitulé (tel qu'il est saisi)</label><input [(ngModel)]="edLib.libelle" [disabled]="!edLib.nouveau" placeholder="ex. UPPER BACK">

@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../api';
 import { Corps3d, webglDisponible } from '../../anatomie/corps3d';
+import { PerformancePerso } from '../../anatomie/performance';
 import { MESURES, Mesure, NEUTRE, NOMS_ACTIVITES, RAMPES, bornes, interpreter, niveau, nf, themeSombre } from '../../anatomie/echelle';
 
 /** Vue anatomique 3D : charge par muscle sur une période, fiche muscle, gestion des intitulés (admin). */
-@Component({ selector: 'app-anatomie', standalone: true, imports: [FormsModule, RouterLink, Corps3d], templateUrl: './anatomie.html' })
+@Component({ selector: 'app-anatomie', standalone: true, imports: [FormsModule, RouterLink, Corps3d, PerformancePerso], templateUrl: './anatomie.html' })
 export class Anatomie {
   api = inject(Api);
   private route = inject(ActivatedRoute);

@@ -4,11 +4,22 @@
       <select [(ngModel)]="coachId">@for (c of coachs; track c.id) { <option [ngValue]="c.id">{{ c.name }} ({{ c.role }})</option> }</select><button (click)="demarrer()">Démarrer</button></div> }
     @if (me.role === 'admin') { <div class="card"><h2>Écrire à un client</h2>
       <select [(ngModel)]="coachId">@for (c of clients; track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }</select><button (click)="demarrer()">Démarrer</button></div> }
+    <div class="card notif-carte"><h2>Notifications</h2>
+      @if (api.pushActif) {
+        <p class="muted" style="margin:0">Activées sur cet appareil : tu es prévenu à chaque nouveau message ou commentaire, même application fermée.</p>
+        <button class="sec" style="margin-top:10px" (click)="api.desactiverPush()">Désactiver sur cet appareil</button>
+      } @else if (api.permissionNotif === 'denied') {
+        <p class="muted" style="margin:0">Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur, puis recharge la page.</p>
+      } @else {
+        <p class="muted" style="margin:0">Reçois une alerte à chaque nouveau message ou commentaire, même quand l'application est fermée.@if (!api.pushPossible) { Sur iPhone : installe d'abord l'app sur l'écran d'accueil (Partager → « Sur l'écran d'accueil »), puis ouvre-la depuis l'icône. }</p>
+        <button (click)="api.activerPush()">🔔 Activer les notifications</button>
+      }
+    </div>
     <div class="card"><h2>Conversations</h2>
       @for (c of convs; track c.id) { <div class="row"><span><b>{{ c.interlocuteur_nom }}</b> @if (c.non_lus) { <span class="pill">{{ c.non_lus }}</span> }<br><span class="muted">{{ c.dernier_message || 'Nouvelle conversation' }}</span></span><button class="sec" (click)="ouvrir(c.id)">Ouvrir</button></div> }
       @empty { @if (api.pending > 0) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> } @else { <p class="muted">Aucune conversation.</p> } }</div>
   } @else {
     <button class="sec" (click)="cur = 0; load()">← Conversations</button>
-    <div class="card" style="margin-top:12px"><div class="chat" id="msgs">@for (m of msgs; track m.id) { <div class="msg" [class.moi]="m.expediteur_id === me.id">{{ m.contenu }}</div> }</div>
+    <div class="card" style="margin-top:12px"><div class="chat" id="msgs">@for (m of msgs; track m.id) { <div class="msg" [class.moi]="m.expediteur_id === me.id" style="white-space:pre-line">{{ m.contenu }}</div> }</div>
       <div style="display:flex;gap:8px"><input placeholder="Votre message…" [(ngModel)]="txt" (keyup.enter)="envoyer()"><button style="margin:0" (click)="envoyer()">Envoyer</button></div></div>
   }</main>

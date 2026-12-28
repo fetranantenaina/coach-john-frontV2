@@ -39,5 +39,9 @@ export class App {
   changer(id: any) { const u = this.api.clients.find(c => c.id == id); if (u) this.api.setCible({ id: u.id, name: u.name }); }
   /** Admin sans client sélectionné sur une page de données : on propose de choisir un client. */
   needsClient() { return this.api.isAdmin && !this.api.cible && /^\/(profil|seances|anatomie|nutrition)/.test(this.router.url); }
-  constructor() { this.api.connect(); this.api.reveil(); }
+  constructor() {
+    this.api.connect(); this.api.reveil();
+    // Clic sur une notification système alors que l'app est déjà ouverte : aller à la conversation
+    navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => { if (e.data?.type === 'ouvrir' && this.api.token) this.router.navigateByUrl(e.data.url); });
+  }
 }

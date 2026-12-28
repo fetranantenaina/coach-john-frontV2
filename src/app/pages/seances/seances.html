@@ -1,30 +1,51 @@
+<app-chronos />
 <main>
   @if (!s) {
     @if (api.isAdmin) {
     <details class="card"><summary>Nouvel exercice (référentiel)</summary>
-      <p class="muted" style="margin:0 0 6px">Tape dans un champ : les deux autres se filtrent et proposent les valeurs possibles.</p>
+      <p class="muted" style="margin:0 0 6px">Tape dans un champ : les deux autres se filtrent et proposent les valeurs possibles. Les exercices trouvés peuvent être modifiés ou supprimés.</p>
       <div class="grid">
         <div><label>Nom</label><input [(ngModel)]="nx.nom" placeholder="ex. dumbbell flat bench press"></div>
-        <div><label>Groupe musculaire</label><input [(ngModel)]="nx.groupe_musculaire" placeholder="ex. CHEST"></div>
+        <div><label>Cibles</label><input [(ngModel)]="nx.groupe_musculaire" placeholder="ex. CHEST, CARDIO, MOBILITY"></div>
         <div><label>Méthode</label><input [(ngModel)]="nx.methode" placeholder="ex. STRAIGHT SET"></div>
       </div>
       @if (vue().existant; as ex) {
-        <p class="alerte">Cet exercice existe déjà dans le référentiel. Groupes : {{ ex.groupes.join(', ') || '–' }} · Méthodes : {{ ex.methodes.join(', ') || '–' }}</p>
+        <p class="alerte">Cet exercice existe déjà dans le référentiel. Cibles : {{ ex.groupes.join(', ') || '–' }} · Méthodes : {{ ex.methodes.join(', ') || '–' }}</p>
       }
       <p class="facette-titre">Exercices ({{ vue().n }})</p>
-      <div class="chips">
-        @for (e of vue().exercices; track e.id) { <span class="chip" role="button" tabindex="0" (click)="choisirNom(e.nom)" (keyup.enter)="choisirNom(e.nom)">{{ e.nom }}</span> }
+      <div class="ref-liste">
+        @for (e of vue().exercices; track e.id) {
+          <div class="ref-ligne">
+            <span class="ref-nom" role="button" tabindex="0" (click)="choisirNom(e.nom)" (keyup.enter)="choisirNom(e.nom)"><b>{{ e.nom }}</b>
+              <small class="muted">{{ e.groupes.join(', ') || 'sans cible' }}@if (e['nb'] !== null) { · {{ e['nb'] }} utilisation{{ e['nb'] > 1 ? 's' : '' }} }</small></span>
+            <span class="actions-icones">
+              <button class="lien icone" (click)="editerRef(e)" [attr.aria-label]="'Modifier ' + e.nom" title="Modifier">✎</button>
+              <button class="lien icone err" (click)="supprimerRef(e)" [attr.aria-label]="'Supprimer ' + e.nom" title="Supprimer">✕</button></span>
+          </div>
+          @if (edRef?.id === e.id) {
+            <div class="edition">
+              <div class="grid">
+                <div><label>Nom</label><input [(ngModel)]="edRef.nom"></div>
+                <div><label>Cibles</label><input [(ngModel)]="edRef.groupe_musculaire" placeholder="CHEST, TRICEPS"></div>
+                <div><label>Méthode</label><input [(ngModel)]="edRef.methode"></div>
+              </div>
+              <label>Description</label><input [(ngModel)]="edRef.description">
+              <div style="display:flex;gap:8px"><button (click)="enregistrerRef()">Enregistrer</button><button class="sec" style="margin-top:10px" (click)="edRef = null">Annuler</button></div>
+            </div>
+          }
+        }
         @if (vue().n > vue().exercices.length) { <span class="muted">+ {{ vue().n - vue().exercices.length }} autres : précise ta recherche</span> }
         @if (!vue().n) { <span class="muted">Aucun exercice ne correspond : tu peux le créer.</span> }
       </div>
-      <p class="facette-titre">Groupes musculaires</p>
+      <p class="facette-titre">Cibles</p>
       <div class="chips gris">@for (g of vue().groupes; track g[0]) { <span class="chip" role="button" tabindex="0" [class.on]="norm(nx.groupe_musculaire) === norm(g[0])" (click)="choisirGroupe(g[0])" (keyup.enter)="choisirGroupe(g[0])">{{ g[0] }} <small>{{ g[1] }}</small></span> }</div>
       <p class="facette-titre">Méthodes</p>
       <div class="chips gris">@for (m of vue().methodes; track m[0]) { <span class="chip" role="button" tabindex="0" [class.on]="norm(nx.methode) === norm(m[0])" (click)="choisirMethode(m[0])" (keyup.enter)="choisirMethode(m[0])">{{ m[0] }} <small>{{ m[1] }}</small></span> }</div>
       <button class="gris" (click)="creerExo()" [disabled]="!nx.nom || !!vue().existant">Ajouter au référentiel</button></details>
     <details class="card"><summary>Nouvelle séance</summary>
       <div class="grid"><div><label>Session</label><input [(ngModel)]="ns.nom_session"></div><div><label>Cible</label><input [(ngModel)]="ns.cible"></div><div><label>Date</label><input type="date" [(ngModel)]="ns.date_seance"></div></div>
-      <label>Notes</label><input [(ngModel)]="ns.notes"><button (click)="creer()">Créer</button></details> }
+      <label>Notes</label><input [(ngModel)]="ns.notes"><button (click)="creer()">Créer</button>
+      <p class="muted" style="margin:6px 0 0">Après la création, la séance s'ouvre : ajoute les exercices en cherchant par nom ou par cible.</p></details> }
     <div class="card">
       <div class="cal-tete">
         <button class="sec" (click)="changerMois(-1)" aria-label="Mois précédent">‹</button>
@@ -51,31 +72,68 @@
           <div class="mini-seance" role="button" tabindex="0" (click)="ouvrir(x.id)" (keyup.enter)="ouvrir(x.id)">
             <span class="mini-date"><b>{{ jour(x.date_seance) }}</b><small>{{ moisCourt(x.date_seance) }}</small></span>
             <span class="mini-info"><b>{{ x.nom_session || 'Séance' }}</b>@if (x.cible) { <small>{{ x.cible }}</small> }</span>
+            @if (api.isAdmin) {
+              <span class="mini-actions">
+                <button class="lien icone" (click)="editerSeance(x, $event)" (keyup.enter)="$event.stopPropagation()" [attr.aria-label]="'Modifier la séance ' + (x.nom_session || '')" title="Modifier">✎</button>
+                <button class="lien icone err" (click)="supprimerSeance(x, $event)" (keyup.enter)="$event.stopPropagation()" [attr.aria-label]="'Supprimer la séance ' + (x.nom_session || '')" title="Supprimer">✕</button></span>
+            }
           </div>
+          @if (edSeance?.id === x.id) { <div class="edition" style="grid-column:1/-1"><ng-container *ngTemplateOutlet="formSeance" /></div> }
         } @empty {
           <div style="grid-column:1/-1">@if (api.pending > 0) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> } @else { <p class="muted" style="margin:0">Aucune séance {{ jourSel ? 'ce jour' : 'ce mois-ci' }}.</p> }</div>
         }
       </div>
     </div>
+    <app-podometre />
     <div class="card"><h2>Vue anatomique — muscles sollicités</h2>
-      <a class="bouton-lien" routerLink="/anatomie">Voir le corps en 3D →</a></div>
+      <a class="bouton-lien" routerLink="/anatomie">Voir le corps en 3D et la performance personnelle →</a></div>
     <div class="card"><h2>Indicateurs athlétiques</h2>
       @if (api.isAdmin) { <div class="grid">@for (k of ['force', 'endurance', 'resistance', 'puissance']; track k) { <div><label>{{ k }}</label><input type="number" [(ngModel)]="ni[k]"></div> }</div>
       <button (click)="saveInd()">Enregistrer</button> }
       @if (ind.dates?.length) { <app-hbars [rows]="indRows()" /> }</div>
   } @else {
     <button class="sec" (click)="s = null; load()">← Retour</button>
-    <div class="card" style="margin-top:12px"><h2>{{ s.nom_session || 'Séance' }} <span class="muted">{{ d10(s.date_seance) }}</span></h2><p class="muted">{{ s.cible }} {{ s.notes }}</p>
-      @for (e of s.exercices; track e.id) {
-        <div class="row"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--blanc);font-size:.95rem">
+    <div class="card" style="margin-top:12px">
+      <div class="seance-tete">
+        <h2>{{ s.nom_session || 'Séance' }} <span class="muted">{{ d10(s.date_seance).split('-').reverse().join('/') }}</span></h2>
+        <span class="actions-icones">
+          <button class="lien icone" (click)="commenter(null)" title="Commenter la séance" aria-label="Commenter la séance">💬</button>
+          @if (api.isAdmin) {
+            <button class="lien icone" (click)="editerSeance(s)" title="Modifier la séance" aria-label="Modifier la séance">✎</button>
+            <button class="lien icone err" (click)="supprimerSeance(s)" title="Supprimer la séance" aria-label="Supprimer la séance">✕</button>
+          }</span>
+      </div>
+      @if (edSeance?.id === s.id) { <div class="edition"><ng-container *ngTemplateOutlet="formSeance" /></div> }
+      @else { <p class="muted">{{ s.cible }} {{ s.notes }}</p> }
+      @if (commentaire && commentaire.ligne === null) { <ng-container *ngTemplateOutlet="formCommentaire" /> }
+      @if (api.isAdmin && s.exercices.length > 1) { <p class="muted" style="margin:0 0 6px">Réordonne avec ↑ ↓ (ou glisse une ligne à la souris).</p> }
+      @for (e of s.exercices; track e.id; let i = $index) {
+        <div class="row" [attr.draggable]="api.isAdmin && edLigne?.id !== e.id" [class.glisse]="glisse === i"
+             (dragstart)="glisse = i" (dragend)="glisse = null" (dragover)="$event.preventDefault()" (drop)="deposer(i)">
+          @if (api.isAdmin) {
+            <span class="ordre"><button class="lien icone" (click)="deplacer(i, -1)" [disabled]="i === 0" aria-label="Monter">↑</button>
+              <button class="lien icone" (click)="deplacer(i, 1)" [disabled]="i === s.exercices.length - 1" aria-label="Descendre">↓</button></span>
+          }
+          <label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--blanc);font-size:.95rem;flex:1">
           <input type="checkbox" style="width:auto" [checked]="e.fait" [disabled]="!api.isAdmin" (change)="fait(e, $any($event.target).checked)">
           <span><b>{{ e.exercice_nom }}</b> @if (e.methode) { <span class="pill">{{ e.methode }}</span> }
             <br><span class="muted">@if (e.series) { {{ e.series }} séries × {{ e.rep_temps || '–' }} } @else { {{ e.rep_temps || '' }} }@if (e.charge) { · {{ e.charge }} }@if (e.repos_secondes) { · repos {{ e.repos_secondes }}s }</span>
-            @if (e.cibles) { <br><span class="muted">Cible : {{ e.cibles }}</span> }
+            @if (e.cibles) { <br><span class="muted">Cibles : {{ e.cibles }}</span> }
             @if (e.infos) { <br><span class="muted">Note : {{ e.infos }}</span> }</span></label>
-          <span style="display:flex;gap:10px;align-items:center;flex:none">
+          <span class="actions-icones">
             <button class="lien" (click)="voirMuscles(e)" [attr.aria-expanded]="exoOuvert === e.id">{{ exoOuvert === e.id ? 'Masquer' : 'Muscles' }}</button>
-            @if (api.isAdmin) { <button class="lien err" (click)="retirer(e.id)">✕</button> }</span></div>
+            <button class="lien icone" (click)="commenter(e.id)" title="Commenter cet exercice" aria-label="Commenter cet exercice">💬</button>
+            @if (api.isAdmin) {
+              <button class="lien icone" (click)="editerLigne(e)" title="Modifier" aria-label="Modifier l'exercice">✎</button>
+              <button class="lien icone err" (click)="retirer(e)" title="Retirer" aria-label="Retirer l'exercice">✕</button>
+            }</span></div>
+        @if (commentaire && commentaire.ligne === e.id) { <ng-container *ngTemplateOutlet="formCommentaire" /> }
+        @if (edLigne?.id === e.id) {
+          <div class="edition">
+            <app-ligne-form #formEdition [m]="edLigne" [catalogue]="catalogue" [cibles]="ciblesConnues" libelleBouton="Enregistrer" [annulable]="true" [peutCreer]="true"
+                            (valider)="enregistrerLigne($event)" (annuler)="edLigne = null" (creer)="creerDepuisForm($event, edLigne, formEdition)" />
+          </div>
+        }
         @if (exoOuvert === e.id) {
           <div class="exo-muscles">
             @if (!exoMuscles) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> }
@@ -98,8 +156,26 @@
       } @empty { @if (api.pending > 0) { <div class="spin-ligne"><i class="spinner"></i>Chargement…</div> } @else { <p class="muted">Aucun exercice.</p> } }</div>
     @if (api.isAdmin) {
     <details class="card" open><summary>Ajouter un exercice</summary>
-      <label>Exercice</label><select [(ngModel)]="ne.exercice_id">@for (x of exos; track x.id) { <option [ngValue]="x.id">{{ x.nom }} ({{ x.groupe_musculaire }})</option> }</select>
-      <div class="grid">@for (c of cs; track c[0]) { <div><label>{{ c[1] }}</label><input [type]="c[0] == 'series' || c[0] == 'repos_secondes' ? 'number' : 'text'" [(ngModel)]="ne[c[0]]"></div> }</div>
-      <button (click)="ajouter()">Ajouter</button>
-      @if (!exos.length) { <p class="muted">Référentiel vide : un coach/admin doit créer des exercices.</p> }</details> }
-  }</main>
+      <p class="muted" style="margin:0 0 4px">Commence par la cible (muscle, cardio, souplesse…) ou tape directement le nom : les exercices du référentiel sont proposés dès la première lettre.</p>
+      <app-ligne-form #formAjout [m]="ne" [catalogue]="catalogue" [cibles]="ciblesConnues" [peutCreer]="true"
+                      (valider)="ajouter()" (creer)="creerDepuisForm($event, ne, formAjout)" />
+      @if (!catalogue.length) { <p class="muted">Référentiel vide : crée d'abord des exercices.</p> }</details> }
+  }
+
+  <ng-template #formSeance>
+    <div class="grid">
+      <div><label>Session</label><input [(ngModel)]="edSeance.nom_session"></div>
+      <div><label>Cible</label><input [(ngModel)]="edSeance.cible"></div>
+      <div><label>Date</label><input type="date" [(ngModel)]="edSeance.date_seance"></div>
+    </div>
+    <label>Notes</label><input [(ngModel)]="edSeance.notes">
+    <div style="display:flex;gap:8px"><button (click)="enregistrerSeance()">Enregistrer</button><button class="sec" style="margin-top:10px" (click)="edSeance = null">Annuler</button></div>
+  </ng-template>
+  <ng-template #formCommentaire>
+    <div class="edition">
+      <label>{{ api.isAdmin ? 'Commentaire pour le client' : 'Ton commentaire pour le coach' }} <small class="muted">(envoyé dans la messagerie)</small></label>
+      <textarea rows="2" [(ngModel)]="commentaire!.texte" placeholder="Ressenti, difficulté, question…"></textarea>
+      <div style="display:flex;gap:8px"><button (click)="envoyerCommentaire()" [disabled]="!commentaire!.texte.trim()">Envoyer</button><button class="sec" style="margin-top:10px" (click)="commentaire = null">Annuler</button></div>
+    </div>
+  </ng-template>
+</main>

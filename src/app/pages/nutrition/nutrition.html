@@ -17,7 +17,7 @@
   @for (c of filtre(); track c.id) {
     <div class="card"><h2>{{ c.nom }}</h2>
       @for (a of c.aliments; track a.id) {
-        <div class="row"><b>{{ a.nom }}</b><span class="muted">P {{ a.proteines_g ?? '–' }} · G {{ a.glucides_g ?? '–' }} · L {{ a.lipides_g ?? '–' }}
+        <div class="row aliment-ligne"><b>{{ a.nom }}</b><span class="muted macros">P {{ a.proteines_g ?? '–' }} · G {{ a.glucides_g ?? '–' }} · L {{ a.lipides_g ?? '–' }}
           @if (api.isAdmin) { <button class="lien err" style="margin-left:8px" (click)="supprimerAliment(a.id)">✕</button> }</span></div>
       }</div>
   }
